@@ -1,11 +1,16 @@
 const mongoose = require("mongoose");
 const validator = require("validator");
-const jwt = require("jsonwebtoken");
-const bcrypt = require("bcrypt");
-const { createSession } = require("../utils/token");
+const bcrypt = require("bcrypt")
 
 const userSchema = new mongoose.Schema(
   {
+    loginType: {
+      type: String,
+      required: true,
+      minLength: 1,
+      maxLength: 50,
+      enum: ["spark", "google", "github"]
+    },
     firstName: {
       type: String,
       required: true,
@@ -29,8 +34,11 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: true,
+      required: function () {
+        return this.loginType === "spark";
+      },
       validate(value) {
+        if (this.loginType !== 'spark') return true;
         if (!validator.isStrongPassword(value)) {
           throw new Error("Password is not strong");
         }
@@ -39,17 +47,16 @@ const userSchema = new mongoose.Schema(
     age: {
       type: Number,
       min: 18,
+      default: null,
     },
     gender: {
       type: String,
-      validate(value) {
-        if (!["male", "female", "other"].includes(value)) {
-          throw new Error("Gender is not valid!");
-        }
-      },
+      enum: ["male", "female", "other"],
+      default: null,
     },
     photoUrl: {
       type: String,
+      default: null,
       // validate(value){
       //   if(value && !validator.isURL(value)){
       //     throw new Error("Invalid URL")
@@ -58,20 +65,52 @@ const userSchema = new mongoose.Schema(
     },
     about: {
       type: String,
-      default: "This is a default about of the user.",
+      default: null,
     },
     skills: {
       type: [String],
+      default: [],
     },
+    experience: {
+      type: Number,
+      default: null,
+    },
+    company: {
+      type: String,
+      default: null,
+    },
+    role: {
+      type: String,
+      default: null,
+    },
+    location: {
+      type: String,
+      default: null,
+    },
+    hashTag: {
+      type: String,
+      default: null,
+    },
+    social: {
+      type: [{
+        provider: { type: String, required: true },
+        url: { type: String, required: true },
+      }],
+      default: [],
+    },
+    employmentHistory: {
+      type: [{
+        company: { type: String, required: true },
+        startDate: { type: Date, required: true },
+        endDate: { type: Date, default: null },
+        role: { type: String, required: true },
+        description: { type: String, default: null },
+      }],
+      default: [],
+    }
   },
   { timestamps: true }
 );
-
-userSchema.methods.getJWT = async function () {
-  const user = this;
-  const token = createSession(user._id)
-  return token;
-};
 
 userSchema.methods.validatePassword = async function (passwordInputByUser) {
   const user = this;
